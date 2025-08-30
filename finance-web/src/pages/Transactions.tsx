@@ -1,17 +1,19 @@
-import { useState } from 'react';
-import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import { useForm } from 'react-hook-form';
-import { zodResolver } from '@hookform/resolvers/zod';
-import { z } from 'zod';
-import dayjs from 'dayjs';
-import toast from 'react-hot-toast';
-import { transactionsApi } from '../api/transactions';
-import { categoriesApi } from '../api/categories';
-import type { Transaction, TransactionForm } from '../utils/types';
+import { useState } from "react";
+import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import { useForm } from "react-hook-form";
+import { zodResolver } from "@hookform/resolvers/zod";
+import { z } from "zod";
+import dayjs from "dayjs";
+import toast from "react-hot-toast";
+import { transactionsApi } from "../api/transactions";
+import { categoriesApi } from "../api/categories";
+import { Pagination } from "../components/Pagination";
+import { PDFUpload } from "../components/PDFUpload";
+import type { Transaction, TransactionForm } from "../utils/types";
 
 const transactionSchema = z.object({
-  kind: z.enum(['income', 'expense']),
-  amount: z.number().positive('Amount must be positive'),
+  kind: z.enum(["income", "expense"]),
+  amount: z.number().positive("Amount must be positive"),
   txDate: z.string(),
   categoryId: z.number(),
   merchant: z.string().optional(),
@@ -21,18 +23,34 @@ const transactionSchema = z.object({
 export const Transactions = () => {
   const queryClient = useQueryClient();
   const [editingId, setEditingId] = useState<number | null>(null);
+  const [showPDFUpload, setShowPDFUpload] = useState(false);
+  const [currentPage, setCurrentPage] = useState(1);
+  const [pageSize, setPageSize] = useState(20);
   const [dateRange, setDateRange] = useState({
-    startDate: dayjs().subtract(30, 'days').format('YYYY-MM-DD'),
-    endDate: dayjs().format('YYYY-MM-DD'),
+    startDate: dayjs().subtract(30, "days").format("YYYY-MM-DD"),
+    endDate: dayjs().format("YYYY-MM-DD"),
   });
 
-  const { data: transactions = [], isLoading, error } = useQuery({
-    queryKey: ['transactions', dateRange],
-    queryFn: () => transactionsApi.getAll(dateRange.startDate, dateRange.endDate),
+  const {
+    data: transactionsData,
+    isLoading,
+    error,
+  } = useQuery({
+    queryKey: ["transactions", dateRange, currentPage, pageSize],
+    queryFn: () =>
+      transactionsApi.getAllPaginated(
+        dateRange.startDate,
+        dateRange.endDate,
+        currentPage,
+        pageSize
+      ),
   });
+
+  const transactions = transactionsData?.items || [];
+  const totalPages = Math.ceil((transactionsData?.total || 0) / pageSize);
 
   const { data: categories = [] } = useQuery({
-    queryKey: ['categories'],
+    queryKey: ["categories"],
     queryFn: categoriesApi.getAll,
   });
 
@@ -46,49 +64,58 @@ export const Transactions = () => {
   } = useForm<TransactionForm>({
     resolver: zodResolver(transactionSchema),
     defaultValues: {
-      kind: 'expense',
-      txDate: dayjs().format('YYYY-MM-DDTHH:mm'),
+      kind: "expense",
+      txDate: dayjs().format("YYYY-MM-DDTHH:mm"),
     },
   });
 
   const createMutation = useMutation({
     mutationFn: transactionsApi.create,
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['transactions'] });
-      queryClient.invalidateQueries({ queryKey: ['summary'] });
-      toast.success('Transaction added successfully');
+      queryClient.invalidateQueries({ queryKey: ["transactions"] });
+      queryClient.invalidateQueries({ queryKey: ["summary"] });
+      toast.success("Transaction added successfully");
       reset();
     },
     onError: (error: any) => {
-      console.error('Create transaction error:', error);
-      toast.error(error.response?.data?.message || 'Failed to add transaction');
+      console.error("Create transaction error:", error);
+      toast.error(error.response?.data?.message || "Failed to add transaction");
     },
   });
 
   const updateMutation = useMutation({
-    mutationFn: ({ id, data }: { id: number; data: Partial<TransactionForm> }) =>
-      transactionsApi.update(id, data),
+    mutationFn: ({
+      id,
+      data,
+    }: {
+      id: number;
+      data: Partial<TransactionForm>;
+    }) => transactionsApi.update(id, data),
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['transactions'] });
-      queryClient.invalidateQueries({ queryKey: ['summary'] });
-      toast.success('Transaction updated successfully');
+      queryClient.invalidateQueries({ queryKey: ["transactions"] });
+      queryClient.invalidateQueries({ queryKey: ["summary"] });
+      toast.success("Transaction updated successfully");
       setEditingId(null);
       reset();
     },
     onError: (error: any) => {
-      toast.error(error.response?.data?.message || 'Failed to update transaction');
+      toast.error(
+        error.response?.data?.message || "Failed to update transaction"
+      );
     },
   });
 
   const deleteMutation = useMutation({
     mutationFn: transactionsApi.delete,
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['transactions'] });
-      queryClient.invalidateQueries({ queryKey: ['summary'] });
-      toast.success('Transaction deleted successfully');
+      queryClient.invalidateQueries({ queryKey: ["transactions"] });
+      queryClient.invalidateQueries({ queryKey: ["summary"] });
+      toast.success("Transaction deleted successfully");
     },
     onError: (error: any) => {
-      toast.error(error.response?.data?.message || 'Failed to delete transaction');
+      toast.error(
+        error.response?.data?.message || "Failed to delete transaction"
+      );
     },
   });
 
@@ -107,12 +134,12 @@ export const Transactions = () => {
 
   const handleEdit = (transaction: Transaction) => {
     setEditingId(transaction.id);
-    setValue('kind', transaction.kind);
-    setValue('amount', Number(transaction.amount));
-    setValue('txDate', dayjs(transaction.txDate).format('YYYY-MM-DDTHH:mm'));
-    setValue('categoryId', transaction.categoryId || 0);
-    setValue('merchant', transaction.merchant || '');
-    setValue('description', transaction.description || '');
+    setValue("kind", transaction.kind);
+    setValue("amount", Number(transaction.amount));
+    setValue("txDate", dayjs(transaction.txDate).format("YYYY-MM-DDTHH:mm"));
+    setValue("categoryId", transaction.categoryId || 0);
+    setValue("merchant", transaction.merchant || "");
+    setValue("description", transaction.description || "");
   };
 
   const handleCancelEdit = () => {
@@ -120,13 +147,24 @@ export const Transactions = () => {
     reset();
   };
 
-  const selectedKind = watch('kind');
+  const handlePageChange = (page: number) => {
+    setCurrentPage(page);
+  };
+
+  const handlePageSizeChange = (size: number) => {
+    setPageSize(size);
+    setCurrentPage(1);
+  };
+
+  const selectedKind = watch("kind");
 
   if (error) {
     return (
       <div className="container mx-auto px-4 py-8">
         <div className="bg-red-50 border border-red-200 rounded-md p-4">
-          <p className="text-red-600">Error loading transactions. Please try again.</p>
+          <p className="text-red-600">
+            Error loading transactions. Please try again.
+          </p>
         </div>
       </div>
     );
@@ -134,7 +172,22 @@ export const Transactions = () => {
 
   return (
     <div className="container mx-auto px-4 py-8">
-      <h1 className="text-3xl font-bold text-gray-900 mb-8">Transactions</h1>
+      <div className="flex justify-between items-center mb-8">
+        <h1 className="text-3xl font-bold text-gray-900">Transactions</h1>
+        <button
+          onClick={() => setShowPDFUpload(!showPDFUpload)}
+          className="px-4 py-2 bg-indigo-600 text-white rounded-md hover:bg-indigo-700 transition"
+        >
+          {showPDFUpload ? "Hide PDF Import" : "Import from PDF"}
+        </button>
+      </div>
+
+      {/* PDF Upload Section */}
+      {showPDFUpload && (
+        <div className="mb-6">
+          <PDFUpload />
+        </div>
+      )}
 
       {/* Date Range Filter */}
       <div className="bg-white rounded-lg shadow p-6 mb-6">
@@ -147,7 +200,10 @@ export const Transactions = () => {
             <input
               type="date"
               value={dateRange.startDate}
-              onChange={(e) => setDateRange({ ...dateRange, startDate: e.target.value })}
+              onChange={(e) => {
+                setDateRange({ ...dateRange, startDate: e.target.value });
+                setCurrentPage(1);
+              }}
               className="px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-indigo-500 focus:border-indigo-500"
             />
           </div>
@@ -158,7 +214,10 @@ export const Transactions = () => {
             <input
               type="date"
               value={dateRange.endDate}
-              onChange={(e) => setDateRange({ ...dateRange, endDate: e.target.value })}
+              onChange={(e) => {
+                setDateRange({ ...dateRange, endDate: e.target.value });
+                setCurrentPage(1);
+              }}
               className="px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-indigo-500 focus:border-indigo-500"
             />
           </div>
@@ -168,7 +227,7 @@ export const Transactions = () => {
       {/* Transaction Form */}
       <div className="bg-white rounded-lg shadow p-6 mb-6">
         <h2 className="text-lg font-semibold mb-4">
-          {editingId ? 'Edit Transaction' : 'Add New Transaction'}
+          {editingId ? "Edit Transaction" : "Add New Transaction"}
         </h2>
         <form onSubmit={handleSubmit(onSubmit)} className="space-y-4">
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
@@ -177,14 +236,16 @@ export const Transactions = () => {
                 Type
               </label>
               <select
-                {...register('kind')}
+                {...register("kind")}
                 className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-indigo-500 focus:border-indigo-500"
               >
                 <option value="income">Income</option>
                 <option value="expense">Expense</option>
               </select>
               {errors.kind && (
-                <p className="mt-1 text-sm text-red-600">{errors.kind.message}</p>
+                <p className="mt-1 text-sm text-red-600">
+                  {errors.kind.message}
+                </p>
               )}
             </div>
 
@@ -193,14 +254,16 @@ export const Transactions = () => {
                 Amount
               </label>
               <input
-                {...register('amount', { valueAsNumber: true })}
+                {...register("amount", { valueAsNumber: true })}
                 type="number"
                 step="0.01"
                 className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-indigo-500 focus:border-indigo-500"
                 placeholder="0.00"
               />
               {errors.amount && (
-                <p className="mt-1 text-sm text-red-600">{errors.amount.message}</p>
+                <p className="mt-1 text-sm text-red-600">
+                  {errors.amount.message}
+                </p>
               )}
             </div>
 
@@ -209,12 +272,14 @@ export const Transactions = () => {
                 Date & Time
               </label>
               <input
-                {...register('txDate')}
+                {...register("txDate")}
                 type="datetime-local"
                 className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-indigo-500 focus:border-indigo-500"
               />
               {errors.txDate && (
-                <p className="mt-1 text-sm text-red-600">{errors.txDate.message}</p>
+                <p className="mt-1 text-sm text-red-600">
+                  {errors.txDate.message}
+                </p>
               )}
             </div>
 
@@ -223,7 +288,7 @@ export const Transactions = () => {
                 Category
               </label>
               <select
-                {...register('categoryId', { valueAsNumber: true })}
+                {...register("categoryId", { valueAsNumber: true })}
                 className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-indigo-500 focus:border-indigo-500"
               >
                 <option value="">Select a category</option>
@@ -236,7 +301,9 @@ export const Transactions = () => {
                   ))}
               </select>
               {errors.categoryId && (
-                <p className="mt-1 text-sm text-red-600">{errors.categoryId.message}</p>
+                <p className="mt-1 text-sm text-red-600">
+                  {errors.categoryId.message}
+                </p>
               )}
             </div>
 
@@ -245,7 +312,7 @@ export const Transactions = () => {
                 Merchant (Optional)
               </label>
               <input
-                {...register('merchant')}
+                {...register("merchant")}
                 type="text"
                 className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-indigo-500 focus:border-indigo-500"
                 placeholder="e.g., Amazon, Walmart"
@@ -257,7 +324,7 @@ export const Transactions = () => {
                 Description (Optional)
               </label>
               <input
-                {...register('description')}
+                {...register("description")}
                 type="text"
                 className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-indigo-500 focus:border-indigo-500"
                 placeholder="Additional notes"
@@ -272,10 +339,11 @@ export const Transactions = () => {
               className="px-4 py-2 bg-indigo-600 text-white rounded-md hover:bg-indigo-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-indigo-500 disabled:opacity-50 disabled:cursor-not-allowed"
             >
               {createMutation.isPending || updateMutation.isPending
-                ? 'Saving...'
+                ? "Saving..."
                 : editingId
-                ? 'Update'
-                : 'Add'} Transaction
+                ? "Update"
+                : "Add"}{" "}
+              Transaction
             </button>
             {editingId && (
               <button
@@ -292,7 +360,9 @@ export const Transactions = () => {
 
       {/* Transactions List */}
       <div className="bg-white rounded-lg shadow overflow-hidden">
-        <h2 className="text-lg font-semibold p-6 border-b">Transaction History</h2>
+        <h2 className="text-lg font-semibold p-6 border-b">
+          Transaction History
+        </h2>
         {isLoading ? (
           <div className="p-6 text-center">
             <div className="inline-block animate-spin rounded-full h-8 w-8 border-b-2 border-indigo-600"></div>
@@ -313,131 +383,123 @@ export const Transactions = () => {
                 d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2"
               />
             </svg>
-            <p className="mt-2">No transactions found for the selected date range</p>
+            <p className="mt-2">
+              No transactions found for the selected date range
+            </p>
           </div>
         ) : (
-          <div className="overflow-x-auto">
-            <table className="min-w-full divide-y divide-gray-200">
-              <thead className="bg-gray-50">
-                <tr>
-                  <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                    Date
-                  </th>
-                  <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                    Type
-                  </th>
-                  <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                    Amount
-                  </th>
-                  <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                    Category
-                  </th>
-                  <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                    Merchant
-                  </th>
-                  <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                    Description
-                  </th>
-                  <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                    Actions
-                  </th>
-                </tr>
-              </thead>
-              <tbody className="bg-white divide-y divide-gray-200">
-                {transactions.map((transaction) => (
-                  <tr key={transaction.id} className="hover:bg-gray-50">
-                    <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900">
-                      {dayjs(transaction.txDate).format('MMM D, YYYY h:mm A')}
-                    </td>
-                    <td className="px-6 py-4 whitespace-nowrap">
-                      <span
-                        className={`px-2 inline-flex text-xs leading-5 font-semibold rounded-full ${
-                          transaction.kind === 'income'
-                            ? 'bg-green-100 text-green-800'
-                            : 'bg-red-100 text-red-800'
-                        }`}
-                        >
-                        {transaction.kind}
-                      </span>
-                    </td>
-                    <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900">
-                      <span className={transaction.kind === 'income' ? 'text-green-600' : 'text-red-600'}>
-                        ${Number(transaction.amount).toFixed(2)}
-                      </span>
-                    </td>
-                    <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900">
-                      {transaction.category?.name || 'N/A'}
-                    </td>
-                    <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900">
-                      {transaction.merchant || '-'}
-                    </td>
-                    <td className="px-6 py-4 text-sm text-gray-900">
-                      <div className="max-w-xs truncate" title={transaction.description || ''}>
-                        {transaction.description || '-'}
-                      </div>
-                    </td>
-                    <td className="px-6 py-4 whitespace-nowrap text-sm font-medium">
-                      <button
-                        onClick={() => handleEdit(transaction)}
-                        className="text-indigo-600 hover:text-indigo-900 mr-3"
-                        disabled={deleteMutation.isPending || updateMutation.isPending}
-                      >
-                        Edit
-                      </button>
-                      <button
-                        onClick={() => {
-                          if (confirm('Are you sure you want to delete this transaction?')) {
-                            deleteMutation.mutate(transaction.id);
-                          }
-                        }}
-                        className="text-red-600 hover:text-red-900"
-                        disabled={deleteMutation.isPending}
-                      >
-                        Delete
-                      </button>
-                    </td>
+          <>
+            <div className="overflow-x-auto">
+              <table className="min-w-full divide-y divide-gray-200">
+                <thead className="bg-gray-50">
+                  <tr>
+                    <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                      Date
+                    </th>
+                    <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                      Type
+                    </th>
+                    <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                      Amount
+                    </th>
+                    <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                      Category
+                    </th>
+                    <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                      Merchant
+                    </th>
+                    <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                      Description
+                    </th>
+                    <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                      Actions
+                    </th>
                   </tr>
-                ))}
-              </tbody>
-              <tfoot className="bg-gray-50">
-                <tr>
-                  <td colSpan={2} className="px-6 py-4 text-sm font-medium text-gray-900">
-                    Total
-                  </td>
-                  <td className="px-6 py-4 text-sm font-bold text-gray-900">
-                    <div className="space-y-1">
-                      <div className="text-green-600">
-                        Income: $
-                        {transactions
-                          .filter((t) => t.kind === 'income')
-                          .reduce((sum, t) => sum + Number(t.amount), 0)
-                          .toFixed(2)}
-                      </div>
-                      <div className="text-red-600">
-                        Expense: $
-                        {transactions
-                          .filter((t) => t.kind === 'expense')
-                          .reduce((sum, t) => sum + Number(t.amount), 0)
-                          .toFixed(2)}
-                      </div>
-                      <div className="text-indigo-600 pt-1 border-t">
-                        Net: $
-                        {(
-                          transactions
-                            .filter((t) => t.kind === 'income')
-                            .reduce((sum, t) => sum + Number(t.amount), 0) -
-                          transactions
-                            .filter((t) => t.kind === 'expense')
-                            .reduce((sum, t) => sum + Number(t.amount), 0)
-                        ).toFixed(2)}
-                      </div>
-                    </div>
-                  </td>
-                  <td colSpan={4}></td>
-                </tr>
-              </tfoot>
-            </table>
-          </div>
+                </thead>
+                <tbody className="bg-white divide-y divide-gray-200">
+                  {transactions.map((transaction) => (
+                    <tr key={transaction.id} className="hover:bg-gray-50">
+                      <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900">
+                        {dayjs(transaction.txDate).format("MMM D, YYYY h:mm A")}
+                      </td>
+                      <td className="px-6 py-4 whitespace-nowrap">
+                        <span
+                          className={`px-2 inline-flex text-xs leading-5 font-semibold rounded-full ${
+                            transaction.kind === "income"
+                              ? "bg-green-100 text-green-800"
+                              : "bg-red-100 text-red-800"
+                          }`}
+                        >
+                          {transaction.kind}
+                        </span>
+                      </td>
+                      <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900">
+                        <span
+                          className={
+                            transaction.kind === "income"
+                              ? "text-green-600"
+                              : "text-red-600"
+                          }
+                        >
+                          ${Number(transaction.amount).toFixed(2)}
+                        </span>
+                      </td>
+                      <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900">
+                        {transaction.category?.name || "N/A"}
+                      </td>
+                      <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900">
+                        {transaction.merchant || "-"}
+                      </td>
+                      <td className="px-6 py-4 text-sm text-gray-900">
+                        <div
+                          className="max-w-xs truncate"
+                          title={transaction.description || ""}
+                        >
+                          {transaction.description || "-"}
+                        </div>
+                      </td>
+                      <td className="px-6 py-4 whitespace-nowrap text-sm font-medium">
+                        <button
+                          onClick={() => handleEdit(transaction)}
+                          className="text-indigo-600 hover:text-indigo-900 mr-3"
+                          disabled={
+                            deleteMutation.isPending || updateMutation.isPending
+                          }
+                        >
+                          Edit
+                        </button>
+                        <button
+                          onClick={() => {
+                            if (
+                              confirm(
+                                "Are you sure you want to delete this transaction?"
+                              )
+                            ) {
+                              deleteMutation.mutate(transaction.id);
+                            }
+                          }}
+                          className="text-red-600 hover:text-red-900"
+                          disabled={deleteMutation.isPending}
+                        >
+                          Delete
+                        </button>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+
+            {/* Pagination */}
+            <Pagination
+              currentPage={currentPage}
+              totalPages={totalPages}
+              totalItems={transactionsData?.total || 0}
+              pageSize={pageSize}
+              onPageChange={handlePageChange}
+              onPageSizeChange={handlePageSizeChange}
+            />
+          </>
         )}
       </div>
 
@@ -461,11 +523,11 @@ export const Transactions = () => {
               </svg>
             </div>
             <div className="ml-4">
-              <h3 className="text-sm font-medium text-gray-500">Total Income</h3>
+              <h3 className="text-sm font-medium text-gray-500">Page Income</h3>
               <p className="text-lg font-semibold text-green-600">
                 $
                 {transactions
-                  .filter((t) => t.kind === 'income')
+                  .filter((t) => t.kind === "income")
                   .reduce((sum, t) => sum + Number(t.amount), 0)
                   .toFixed(2)}
               </p>
@@ -491,11 +553,13 @@ export const Transactions = () => {
               </svg>
             </div>
             <div className="ml-4">
-              <h3 className="text-sm font-medium text-gray-500">Total Expenses</h3>
+              <h3 className="text-sm font-medium text-gray-500">
+                Page Expenses
+              </h3>
               <p className="text-lg font-semibold text-red-600">
                 $
                 {transactions
-                  .filter((t) => t.kind === 'expense')
+                  .filter((t) => t.kind === "expense")
                   .reduce((sum, t) => sum + Number(t.amount), 0)
                   .toFixed(2)}
               </p>
@@ -521,15 +585,17 @@ export const Transactions = () => {
               </svg>
             </div>
             <div className="ml-4">
-              <h3 className="text-sm font-medium text-gray-500">Net Balance</h3>
+              <h3 className="text-sm font-medium text-gray-500">
+                Page Net Balance
+              </h3>
               <p className="text-lg font-semibold text-indigo-600">
                 $
                 {(
                   transactions
-                    .filter((t) => t.kind === 'income')
+                    .filter((t) => t.kind === "income")
                     .reduce((sum, t) => sum + Number(t.amount), 0) -
                   transactions
-                    .filter((t) => t.kind === 'expense')
+                    .filter((t) => t.kind === "expense")
                     .reduce((sum, t) => sum + Number(t.amount), 0)
                 ).toFixed(2)}
               </p>

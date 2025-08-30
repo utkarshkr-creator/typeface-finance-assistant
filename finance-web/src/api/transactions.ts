@@ -13,9 +13,19 @@ export const transactionsApi = {
     const response = await axiosInstance.get<PaginatedResponse<Transaction>>('/transactions', {
       params: { startDate, endDate },
     });
-    
-    // Extract items from paginated response
     return response.data.items || [];
+  },
+
+  getAllPaginated: async (
+    startDate?: string, 
+    endDate?: string, 
+    page: number = 1, 
+    limit: number = 20
+  ): Promise<PaginatedResponse<Transaction>> => {
+    const response = await axiosInstance.get<PaginatedResponse<Transaction>>('/transactions', {
+      params: { startDate, endDate, page, limit },
+    });
+    return response.data;
   },
 
   create: async (data: TransactionForm): Promise<Transaction> => {
@@ -40,11 +50,10 @@ export const transactionsApi = {
 
   getByCategory: async (): Promise<any[]> => {
     const response = await axiosInstance.get('/transactions/by-category');
-    // This endpoint returns array directly
     return response.data;
   },
 
-  getByCategoryByDate: async (category: string): Promise<any[]> => {
+  getByCategoryByDate: async (category: string): Promise<any> => {
     const response = await axiosInstance.get(`/transactions/by-category/${category}/by-date`);
     return response.data;
   },
