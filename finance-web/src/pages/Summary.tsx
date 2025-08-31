@@ -57,7 +57,7 @@ export const Summary = () => {
         <div className="bg-white rounded-lg shadow p-6">
           <h3 className="text-lg font-semibold text-gray-700 mb-2">Total Income</h3>
           <p className="text-2xl font-bold text-green-600">
-            ${totalIncome.toFixed(2)}
+          ₹{totalIncome.toFixed(2)}
           </p>
           <p className="text-sm text-gray-500 mt-1">Last {timeRange} days</p>
         </div>
@@ -65,7 +65,7 @@ export const Summary = () => {
         <div className="bg-white rounded-lg shadow p-6">
           <h3 className="text-lg font-semibold text-gray-700 mb-2">Total Expenses</h3>
           <p className="text-2xl font-bold text-red-600">
-            ${totalExpenses.toFixed(2)}
+          ₹{totalExpenses.toFixed(2)}
           </p>
           <p className="text-sm text-gray-500 mt-1">Last {timeRange} days</p>
         </div>
@@ -73,7 +73,7 @@ export const Summary = () => {
         <div className="bg-white rounded-lg shadow p-6">
           <h3 className="text-lg font-semibold text-gray-700 mb-2">Net Balance</h3>
           <p className={`text-2xl font-bold ${netBalance >= 0 ? 'text-green-600' : 'text-red-600'}`}>
-            ${netBalance.toFixed(2)}
+          ₹{netBalance.toFixed(2)}
           </p>
           <p className="text-sm text-gray-500 mt-1">Last {timeRange} days</p>
         </div>
@@ -215,7 +215,7 @@ export const Summary = () => {
                       </span>
                     </td>
                     <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900">
-                      ${Number(item.total).toFixed(2)}
+                    ₹{Number(item.total).toFixed(2)}
                     </td>
                     <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900">
                       {percentage.toFixed(1)}%

@@ -28,7 +28,6 @@ export function createTxMiddleware(req: Request, res: Response, next: NextFuncti
  */
 export function listTxMiddleware(req: Request, res: Response, next: NextFunction) {
   const { userId } = req.query;
-
   if (!userId) {
     return res.status(400).json({ message: "userId query parameter is required" });
   }

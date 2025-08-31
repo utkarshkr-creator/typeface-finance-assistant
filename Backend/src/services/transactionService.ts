@@ -27,7 +27,7 @@ export async function listTransactionsCursor(
 
   // Build base where clause
   const where: any = { userId: userId };
-  
+  // console.log("date",from,to)
   if (from && to) {
     where.txDate = { 
       gte: normalizeTxDate(from), 
@@ -294,7 +294,7 @@ export async function updateTransaction(userId: number, id: number, data: any) {
   if (typeof patch.amount === "string") patch.amount = Number(patch.amount);
   if (patch.categoryId != null) patch.categoryId = Number(patch.categoryId);
   if (patch.txDate != null) patch.txDate = normalizeTxDate(patch.txDate);
-
+  id=Number(id);
   const tx = await prisma.transaction.update({
     where: { id, userId: userId },
     data: patch,

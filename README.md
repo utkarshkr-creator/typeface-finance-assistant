@@ -150,31 +150,62 @@ The application supports:
 
 ## 🗄 Database Setup
 
-### 1. Create Database
+### 1. Create Database (Start PostgreSQL Container)
 
-Create a PostgreSQL database:
-```sql
-CREATE DATABASE finance_db;
-```
-
-### 2. Run Migrations
 
 ```bash
 cd backend
-npx prisma migrate dev
+
+# Start the database container
+docker-compose up -d
+
+# Check if container is running
+docker-compose ps
+
+# View logs if needed
+docker-compose logs postgres
 ```
 
-### 3. Generate Prisma Client
+### 2. Configure Environment Variables
+
+Update your `backend/.env` file with the Docker database connection:
+
+```env
+# Database (Docker PostgreSQL)
+DATABASE_URL="postgresql://postgres:password@localhost:5432/finance_db"
+```
+
+Make sure the credentials match your `docker-compose.yml` settings.
+
+### 3. Verify Database Connection
+
+Test the connection:
+```bash
+# Using Docker to access psql
+docker-compose exec postgres psql -U postgres -d finance_db
+
+```
+
+### 4. Run Prisma Migrations
 
 ```bash
+# Generate Prisma Client
 npx prisma generate
+
+# Run migrations to set up database schema
+npx prisma migrate dev
+
+# Optional: Open Prisma Studio to view/edit data
+npx prisma studio
 ```
 
-### 4. Seed Database (Optional)
+### 5. Seed Database
 
+If you have seed data:
 ```bash
 npm run seed
 ```
+
 
 ## 🚀 Running the Application
 

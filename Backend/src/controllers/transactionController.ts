@@ -15,8 +15,8 @@ export const list = async (req: Request, res: Response) => {
     const userId = Number(req.query.userId);
     
     const filters: ListTxFilters = {
-      from: req.query.from as string,
-      to: req.query.to as string,
+      from: req.query.startDate as string,
+      to: req.query.endDate as string,
       kind: req.query.kind as string,
       categoryId: req.query.categoryId ? parseInt(req.query.categoryId as string) : undefined,
       q: req.query.q as string,
