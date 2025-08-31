@@ -20,7 +20,7 @@ routes.get(
 );
 
 routes.get(
-  "/by-category/:category/by-date",
+  "/by-category/:name/by-date",
   TxController.byCategoryByDate
 );
 
