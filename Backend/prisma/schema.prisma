@@ -1,0 +1,91 @@
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+enum Kind {
+  income
+  expense
+}
+
+enum AuthProvider {
+  local
+  google
+  github
+}
+
+model User {
+  id           Int           @id @default(autoincrement())
+  email        String        @unique
+  passwordHash String? // Make nullable for OAuth users
+  provider     AuthProvider  @default(local)
+  providerId   String? // Store OAuth provider's user ID
+  name         String? // Store user's display name from OAuth
+  avatar       String? // Store user's avatar URL from OAuth
+  createdAt    DateTime      @default(now())
+  updatedAt    DateTime      @updatedAt
+  transactions Transaction[]
+  receipts     Receipt[]
+  Session      Session[]
+
+  @@unique([provider, providerId]) // Ensure unique OAuth accounts
+  @@index([email])
+}
+
+model Category {
+  id           Int           @id @default(autoincrement())
+  name         String
+  kind         Kind
+  transactions Transaction[]
+
+  @@unique([name, kind])
+}
+
+model Receipt {
+  id           Int           @id @default(autoincrement())
+  userId       Int
+  user         User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  filePath     String
+  status       String        @default("uploaded")
+  ocrJson      Json?
+  createdAt    DateTime      @default(now())
+  transactions Transaction[]
+}
+
+model Transaction {
+  id          Int       @id @default(autoincrement())
+  userId      Int
+  user        User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  categoryId  Int?
+  category    Category? @relation(fields: [categoryId], references: [id])
+  kind        Kind
+  amount      Decimal   @db.Decimal(12, 2)
+  txDate      DateTime
+  merchant    String?
+  description String?
+  receiptId   Int?
+  receipt     Receipt?  @relation(fields: [receiptId], references: [id])
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  @@index([userId, txDate])
+  @@index([userId, kind])
+  @@index([userId, categoryId])
+}
+
+// Optional: Add session management for better security
+model Session {
+  id        String   @id @default(cuid())
+  userId    Int
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  token     String   @unique
+  expiresAt DateTime
+  createdAt DateTime @default(now())
+
+  @@index([token])
+  @@index([userId])
+}

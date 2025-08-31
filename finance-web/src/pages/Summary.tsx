@@ -10,7 +10,7 @@ export const Summary = () => {
   const [selectedCategory, setSelectedCategory] = useState<string>('');
   const [timeRange] = useState(30); // Last 30 days
 
-  const { data: categoryData = [] } = useQuery({
+  const { data: categoryData = [], isLoading: isLoadingCategory, error: categoryError } = useQuery({
     queryKey: ['summary', 'by-category'],
     queryFn: transactionsApi.getByCategory,
   });
@@ -21,18 +21,25 @@ export const Summary = () => {
     enabled: !!selectedCategory,
   });
 
+  // Debug logging
+  console.log('Category Data:', categoryData);
+  console.log('Category Error:', categoryError);
+
   // Extract ponumbers array from the response
   const timeSeriesData = timeSeriesResponse?.ponumbers || [];
 
-  // Process data for pie chart
+  // Process data for pie chart - with better error handling
   const pieChartData = categoryData
-    .filter((item: any) => item.kind === 'expense')
+    .filter((item: any) => item.kind === 'expense' && item.category && item.total)
     .map((item: any) => ({
-      name: item.category,
-      value: Number(item.total),
-    }));
+      name: item.category || 'Unknown',
+      value: Math.abs(Number(item.total) || 0), // Ensure positive values
+    }))
+    .filter(item => item.value > 0); // Remove zero values
 
-  // Process data for line chart - using ponumbers data
+  console.log('Pie Chart Data:', pieChartData);
+
+  // Process data for line chart
   const lineChartData = timeSeriesData.map((item: any) => ({
     date: dayjs(item.date).format('MMM D'),
     amount: Number(item.total || 0),
@@ -48,6 +55,16 @@ export const Summary = () => {
     .reduce((sum: number, item: any) => sum + Number(item.total), 0);
 
   const netBalance = totalIncome - totalExpenses;
+
+  // Custom label function for pie chart
+  const renderCustomLabel = (entry: any) => {
+    return `${entry.name}: $${entry.value.toFixed(2)}`;
+  };
+
+  if (isLoadingCategory) {
+    return <div>Loading...</div>;
+  }
+
 
   return (
     <div className="container mx-auto px-4 py-8">
