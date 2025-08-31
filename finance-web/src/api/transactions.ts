@@ -1,33 +1,53 @@
 import axiosInstance from './axios';
 import type { Transaction, TransactionForm } from '../utils/types';
 
-interface PaginatedResponse<T> {
+interface CursorPaginatedResponse<T> {
   items: T[];
-  total: number;
-  page: number;
-  limit: number;
+  pagination: {
+    hasNextPage: boolean;
+    hasPrevPage: boolean;
+    nextCursor: string | null;
+    prevCursor: string | null;
+    limit: number;
+  };
+}
+
+interface CursorPaginationParams {
+  startDate?: string;
+  endDate?: string;
+  cursor?: string;
+  limit?: number;
+  direction?: 'next' | 'prev';
+  search?: string;
+  kind?: string;
+  categoryId?: number;
 }
 
 export const transactionsApi = {
   getAll: async (startDate?: string, endDate?: string): Promise<Transaction[]> => {
-    const response = await axiosInstance.get<PaginatedResponse<Transaction>>('/transactions', {
-      params: { startDate, endDate },
+    const response = await axiosInstance.get<CursorPaginatedResponse<Transaction>>('/transactions', {
+      params: { startDate, endDate, limit: 1000 }, // Get all for non-paginated calls
     });
     return response.data.items || [];
   },
 
-  getAllPaginated: async (
-    startDate?: string, 
-    endDate?: string, 
-    page: number = 1, 
-    limit: number = 20
-  ): Promise<PaginatedResponse<Transaction>> => {
-    const response = await axiosInstance.get<PaginatedResponse<Transaction>>('/transactions', {
-      params: { startDate, endDate, page, limit },
+  getAllPaginated: async (params: CursorPaginationParams): Promise<CursorPaginatedResponse<Transaction>> => {
+    const response = await axiosInstance.get<CursorPaginatedResponse<Transaction>>('/transactions', {
+      params: {
+        startDate: params.startDate,
+        endDate: params.endDate,
+        cursor: params.cursor,
+        limit: params.limit || 20,
+        direction: params.direction || 'next',
+        search: params.search,
+        kind: params.kind,
+        categoryId: params.categoryId
+      },
     });
     return response.data;
   },
 
+  // Keep existing methods
   create: async (data: TransactionForm): Promise<Transaction> => {
     const response = await axiosInstance.post('/transactions', {
       ...data,

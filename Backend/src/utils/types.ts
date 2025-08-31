@@ -22,13 +22,32 @@ export const KindValues = {
   expense: "expense" as Kind,
 };
 
-export interface ListTxFilters{
-  from?: string; 
-  to?: string; 
-  kind?: "income" | "expense";
+export interface ListTxFilters {
+  from?: string;
+  to?: string;
+  kind?: string;
   categoryId?: number;
-  q?: string;  
-  page?: number;
+  q?: string;
+  cursor?: string;
   limit?: number;
-  sort?: "txDate" | "-txDate";
-};
+  direction?: 'next' | 'prev';
+}
+
+
+export interface CursorPaginationParams {
+  cursor?: string;
+  limit?: number;
+  direction?: 'next' | 'prev';
+}
+
+export interface CursorPaginationResult<T> {
+  items: T[];
+  pagination: {
+    hasNextPage: boolean;
+    hasPrevPage: boolean;
+    nextCursor: string | null;
+    prevCursor: string | null;
+    limit: number;
+    totalCount?: number; // Optional, can be expensive for large datasets
+  };
+}

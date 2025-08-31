@@ -1,6 +1,7 @@
 // src/controllers/transactionController.ts
 import { Request, Response } from "express";
 import * as TxService from "../services/transactionService";
+import { ListTxFilters } from "../utils/types";
 
 export async function create(req: Request, res: Response) {
   const userId:number = req.body.userId;
@@ -8,22 +9,37 @@ export async function create(req: Request, res: Response) {
   return res.json(tx);
 }
 
-export async function list(req: Request, res: Response) {
-  const userId = Number(req.query.userId);
-  const q = req.query as any;
-  const filters = {
-    from: q.from ?? q.startDate,
-    to: q.to ?? q.endDate,
-    kind: q.kind,
-    categoryId: q.categoryId ?(q.categoryId) : undefined,
-    q: q.q,
-    page: q.page ? Number(q.page) : undefined,
-    limit: q.limit ? Number(q.limit) : undefined,
-    sort: q.sort,
-  } as any;
-  const txs = await TxService.listTransactions(userId, filters);
-  return res.json(txs);
-}
+// controllers/transactionController.ts
+export const list = async (req: Request, res: Response) => {
+  try {
+    const userId = Number(req.query.userId);
+    
+    const filters: ListTxFilters = {
+      from: req.query.from as string,
+      to: req.query.to as string,
+      kind: req.query.kind as string,
+      categoryId: req.query.categoryId ? parseInt(req.query.categoryId as string) : undefined,
+      q: req.query.q as string,
+      cursor: req.query.cursor as string,
+      limit: req.query.limit ? parseInt(req.query.limit as string) : 20,
+      direction: (req.query.direction as 'next' | 'prev') || 'next'
+    };
+
+    const result = await TxService.listTransactionsCursor(userId, filters);
+
+    res.json({
+      success: true,
+      ...result
+    });
+
+  } catch (error) {
+    console.error('Error fetching transactions:', error);
+    res.status(500).json({
+      success: false,
+      error: 'Failed to fetch transactions'
+    });
+  }
+};
 
 export async function byCategory(req: Request, res: Response) {
   const userId = Number(req.query.userId);

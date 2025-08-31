@@ -1,6 +1,6 @@
 // transaction.service.ts
 import { prisma } from "../config/prisma";
-import {ListTxFilters}from "../utils/types"
+import {CursorPaginationResult, ListTxFilters}from "../utils/types"
 
 export async function createTransaction(userId: number, data: any) {
   const payload: any = { userId, ...data };
@@ -10,21 +10,97 @@ export async function createTransaction(userId: number, data: any) {
   return prisma.transaction.create({ data: payload });
 }
 
-export async function listTransactions(userId: number, filters: ListTxFilters = {}) {
-  const { from, to, kind, categoryId, q, page = 1, limit = 20, sort = "-txDate" } = filters;
+export async function listTransactionsCursor(
+  userId: number, 
+  filters: ListTxFilters = {}
+): Promise<CursorPaginationResult<any>> {
+  const { 
+    from, 
+    to, 
+    kind, 
+    categoryId, 
+    q, 
+    cursor, 
+    limit = 20, 
+    direction = 'next' 
+  } = filters;
+
+  // Build base where clause
   const where: any = { userId: userId };
-  if (from && to) where.txDate = { gte: normalizeTxDate(from), lte: normalizeTxDate(to) };
+  
+  if (from && to) {
+    where.txDate = { 
+      gte: normalizeTxDate(from), 
+      lte: normalizeTxDate(to) 
+    };
+  }
   if (kind) where.kind = kind;
   if (categoryId) where.categoryId = categoryId;
-  if (q) where.OR = [ { merchant: { contains: q, mode: "insensitive" } }, { description: { contains: q, mode: "insensitive" } } ];
-  const orderBy = sort.startsWith("-") ? { [sort.slice(1)]: "desc" } : { [sort]: "asc" } as any;
-  const skip = (page - 1) * limit;
+  if (q) {
+    where.OR = [
+      { merchant: { contains: q, mode: "insensitive" } },
+      { description: { contains: q, mode: "insensitive" } }
+    ];
+  }
 
-  const [items, total] = await Promise.all([
-    prisma.transaction.findMany({ where, orderBy, skip, take: limit, include: { category: true } }),
-    prisma.transaction.count({ where })
-  ]);
-  return { items, total, page, limit };
+  // Add cursor condition
+  if (cursor) {
+    const cursorCondition = direction === 'next' 
+      ? { lt: parseInt(cursor) }  // Get records with ID less than cursor (newer to older)
+      : { gt: parseInt(cursor) }; // Get records with ID greater than cursor (older to newer)
+    
+    where.id = cursorCondition;
+  }
+
+  // Determine order based on direction
+  const orderBy = direction === 'next' 
+    ? [{ txDate: 'desc' as const }, { id: 'desc' as const }]
+    : [{ txDate: 'asc' as const }, { id: 'asc' as const }];
+
+  // Fetch one extra item to determine if there are more pages
+  const items = await prisma.transaction.findMany({
+    where,
+    orderBy,
+    take: limit + 1,
+    include: { category: true }
+  });
+
+  // Check if there are more items
+  const hasMoreItems = items.length > limit;
+  const resultItems = hasMoreItems ? items.slice(0, limit) : items;
+
+  // If direction is 'prev', we need to reverse the results to maintain chronological order
+  if (direction === 'prev') {
+    resultItems.reverse();
+  }
+
+  // Determine cursors
+  const nextCursor = resultItems.length > 0 && (hasMoreItems || direction === 'prev') 
+    ? resultItems[resultItems.length - 1].id.toString() 
+    : null;
+    
+  const prevCursor = resultItems.length > 0 && (cursor || direction === 'next')
+    ? resultItems[0].id.toString()
+    : null;
+
+  // For the initial load or when we need to know if there are previous items
+  let hasPrevPage = false;
+  if (cursor && direction === 'next') {
+    hasPrevPage = true;
+  } else if (cursor && direction === 'prev') {
+    hasPrevPage = hasMoreItems;
+  }
+
+  return {
+    items: resultItems,
+    pagination: {
+      hasNextPage: direction === 'next' ? hasMoreItems : !!cursor,
+      hasPrevPage,
+      nextCursor,
+      prevCursor,
+      limit
+    }
+  };
 }
 
 
