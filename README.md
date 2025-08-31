@@ -6,12 +6,10 @@ A modern web application for managing personal finances with OCR-powered receipt
 
 - **Transaction Management**: Create, read, update, and delete financial transactions
 - **OCR Integration**: Upload receipts and bank statements for automatic transaction extraction using Google Vision API
-- **Smart Categorization**: Automatically categorize transactions based on merchant and description
 - **Cursor-based Pagination**: Efficient pagination for large transaction datasets
-- **Authentication**: Secure login with email/password, Google OAuth, and GitHub OAuth
+- **Authentication**: Secure login with email/password
 - **Analytics & Summary**: Visual dashboards with charts and spending insights
 - **Responsive Design**: Works seamlessly on desktop and mobile devices
-- **Real-time Updates**: Live data synchronization across the application
 
 ## 🛠 Tech Stack
 
@@ -248,9 +246,6 @@ POST   /transactions/import   - Upload and process receipt/statement
 ### Categories
 ```
 GET    /categories            - Get all categories
-POST   /categories            - Create category
-PUT    /categories/:id        - Update category
-DELETE /categories/:id        - Delete category
 ```
 
 ### Analytics
@@ -284,5 +279,4 @@ GET /transactions/by-category/:category/by-date - Get category trends
 ### Managing Categories
 1. Navigate to Categories page
 2. Create income/expense categories
-3. Assign colors and descriptions
 
