@@ -10,6 +10,11 @@ A modern web application for managing personal finances with OCR-powered receipt
 - **Authentication**: Secure login with email/password
 - **Analytics & Summary**: Visual dashboards with charts and spending insights
 - **Responsive Design**: Works seamlessly on desktop and mobile devices
+## Demo Video
+
+
+https://github.com/user-attachments/assets/eb6d3a89-a97a-454d-ad1a-35b5ef0800e4
+
 
 ## 🛠 Tech Stack
 
