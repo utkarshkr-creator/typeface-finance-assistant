@@ -39,7 +39,6 @@ export const PDFUpload = () => {
       return response.data;
     },
     onSuccess: (data) => {
-      console.log("Import success:", data);
       queryClient.invalidateQueries({ queryKey: ["transactions"] });
 
       if (data.imported > 0) {

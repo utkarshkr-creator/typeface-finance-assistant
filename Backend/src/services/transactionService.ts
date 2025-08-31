@@ -27,7 +27,6 @@ export async function listTransactionsCursor(
 
   // Build base where clause
   const where: any = { userId: userId };
-  // console.log("date",from,to)
   if (from && to) {
     where.txDate = { 
       gte: normalizeTxDate(from), 
@@ -189,7 +188,6 @@ export async function expensesByDateForCategory(
 ) {
   // 1. Resolve category
   const cat = await getCategoryByName(categoryName);
-  console.log("cat",cat)
   if (!cat) {
     return { category: null, ponumbers: [] as Array<{ date: string; total: number }> };
   }

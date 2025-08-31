@@ -72,7 +72,6 @@ export async function update(req: Request, res: Response) {
 export async function remove(req: Request, res: Response) {
   const userId = Number(req.query.userId)
   const id = Number((req.params as any).id);
-  console.log(userId,id);
   const tx=await TxService.deleteTransaction(userId, id);
   return res.json(tx);
 }

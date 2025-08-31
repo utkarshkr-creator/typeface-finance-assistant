@@ -3,15 +3,6 @@ import { Request, Response, NextFunction } from 'express';
 
 // Add logging middleware to see what's coming in
 export const logUploadRequest = (req: Request, res: Response, next: NextFunction) => {
-  console.log('=== Upload Request Debug ===');
-  console.log('Method:', req.method);
-  console.log('URL:', req.url);
-  console.log('Headers:', req.headers);
-  console.log('Content-Type:', req.get('content-type'));
-  console.log('Body:', req.body);
-  console.log('Files:', (req as any).files);
-  console.log('File:', (req as any).file);
-  console.log('===========================');
   next();
 };
 

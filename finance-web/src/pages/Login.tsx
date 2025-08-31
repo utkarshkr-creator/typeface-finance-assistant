@@ -63,7 +63,6 @@ export const Login = () => {
           } else if (state === "github") {
             response = await authApi.githubLogin(code);
           }
-          console.log("resp",response);
           if (response) {
             authStore.setAuthData(response.token, response.userId, response.user);
             toast.success(`Welcome, ${response.user.name}!`);

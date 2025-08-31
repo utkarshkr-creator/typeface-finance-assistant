@@ -136,7 +136,6 @@ export async function googleLogin(code: string, codeVerifier?: string) {
         }
       });
     }
-    console.log(user)
     return buildAuthResponse(user);
   } catch (error: any) {
     console.error('Google login error:', error?.response?.data || error?.message || error);
