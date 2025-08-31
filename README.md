@@ -44,8 +44,6 @@ Before setting up the project, ensure you have:
 - **npm** or **yarn**
 - **PostgreSQL** database
 - **Google Cloud Platform** account (for Vision API)
-- **Google OAuth** credentials (optional)
-- **GitHub OAuth** app (optional)
 
 ## 🔧 Installation
 
