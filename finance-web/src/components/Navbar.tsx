@@ -75,7 +75,7 @@ export const Navbar = () => {
                 </button>
               </>
             ) : (
-              <span className="text-sm">Guest</span>
+              <span className="text-sm"></span>
             )}
           </div>
         </div>

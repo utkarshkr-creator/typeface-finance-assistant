@@ -3,14 +3,35 @@ import { hashPassword, verifyPassword } from "../utils/password";
 import { signToken } from "../utils/jwt";
 import axios from "axios";
 
+function buildAuthResponse(user: { id: number; name: string | null; email: string; avatar: string | null }) {
+  return {
+    token: signToken(user.id),
+    userId: user.id,
+    user: {
+      id: user.id,
+      name: user.name,
+      email: user.email,
+      avatar: user.avatar,
+    },
+  };
+}
+
 // Google OAuth configuration
 const GOOGLE_CLIENT_ID = process.env.GOOGLE_CLIENT_ID;
 const GOOGLE_CLIENT_SECRET = process.env.GOOGLE_CLIENT_SECRET;
-const GOOGLE_REDIRECT_URI = process.env.GOOGLE_REDIRECT_URI || "http://localhost:3000/login";
+const GOOGLE_REDIRECT_URI = process.env.GOOGLE_REDIRECT_URI; // MUST match your Google console redirect URI exactly
 
 // GitHub OAuth configuration
 const GITHUB_CLIENT_ID = process.env.GITHUB_CLIENT_ID;
 const GITHUB_CLIENT_SECRET = process.env.GITHUB_CLIENT_SECRET;
+const GITHUB_REDIRECT_URI = process.env.GITHUB_REDIRECT_URI; // optional but recommended; must match GitHub app callback URL if provided
+
+function ensureEnv(...pairs: Array<[string, string | undefined]>) {
+  const missing = pairs.filter(([k, v]) => !v).map(([k]) => k);
+  if (missing.length) {
+    throw new Error(`Missing required OAuth environment variables: ${missing.join(', ')}`);
+  }
+}
 
 export async function register(name: string, email: string, password: string) {
   // Check if user already exists
@@ -29,16 +50,7 @@ export async function register(name: string, email: string, password: string) {
     } 
   });
   
-  return { 
-    token: signToken(user.id), 
-    userId: user.id,
-    user: {
-      id: user.id,
-      name: user.name,
-      email: user.email,
-      avatar: user.avatar
-    }
-  };
+  return buildAuthResponse(user);
 }
 
 export async function login(email: string, password: string) {
@@ -56,29 +68,26 @@ export async function login(email: string, password: string) {
   if (!(await verifyPassword(password, user.passwordHash))) {
     throw new Error("Invalid credentials");
   }
-
-  return { 
-    token: signToken(user.id), 
-    userId: user.id,
-    user: {
-      id: user.id,
-      name: user.name,
-      email: user.email,
-      avatar: user.avatar
-    }
-  };
+  return buildAuthResponse(user);
 }
 
-export async function googleLogin(code: string) {
+export async function googleLogin(code: string, codeVerifier?: string) {
   try {
-    // Exchange code for access token
-    const tokenResponse = await axios.post('https://oauth2.googleapis.com/token', {
-      code,
-      client_id: GOOGLE_CLIENT_ID,
-      client_secret: GOOGLE_CLIENT_SECRET,
-      redirect_uri: GOOGLE_REDIRECT_URI,
-      grant_type: 'authorization_code',
-    });
+    ensureEnv(['GOOGLE_CLIENT_ID', GOOGLE_CLIENT_ID], ['GOOGLE_CLIENT_SECRET', GOOGLE_CLIENT_SECRET], ['GOOGLE_REDIRECT_URI', GOOGLE_REDIRECT_URI]);
+
+    const params = new URLSearchParams();
+    params.append('code', code);
+    params.append('client_id', GOOGLE_CLIENT_ID as string);
+    params.append('client_secret', GOOGLE_CLIENT_SECRET as string);
+    params.append('redirect_uri', GOOGLE_REDIRECT_URI as string);
+    params.append('grant_type', 'authorization_code');
+    if (codeVerifier) params.append('code_verifier', codeVerifier);
+
+    const tokenResponse = await axios.post(
+      'https://oauth2.googleapis.com/token',
+      params,
+      { headers: { 'Content-Type': 'application/x-www-form-urlencoded' } }
+    );
 
     const { access_token } = tokenResponse.data;
 
@@ -127,54 +136,96 @@ export async function googleLogin(code: string) {
         }
       });
     }
-
-    return { 
-      token: signToken(user.id), 
-      userId: user.id 
-    };
-  } catch (error) {
-    console.error('Google login error:', error);
-    throw new Error('Failed to authenticate with Google');
+    console.log(user)
+    return buildAuthResponse(user);
+  } catch (error: any) {
+    console.error('Google login error:', error?.response?.data || error?.message || error);
+    const desc = error?.response?.data?.error_description || error?.message || 'Failed to authenticate with Google';
+    throw new Error(desc);
   }
 }
 
 export async function githubLogin(code: string) {
   try {
-    // Exchange code for access token
-    const tokenResponse = await axios.post(
-      'https://github.com/login/oauth/access_token',
-      {
-        client_id: GITHUB_CLIENT_ID,
-        client_secret: GITHUB_CLIENT_SECRET,
-        code,
-      },
-      {
-        headers: { Accept: 'application/json' },
-      }
+    ensureEnv(
+      ['GITHUB_CLIENT_ID', GITHUB_CLIENT_ID], 
+      ['GITHUB_CLIENT_SECRET', GITHUB_CLIENT_SECRET],
+      ['GITHUB_REDIRECT_URI', GITHUB_REDIRECT_URI] // Make this required
     );
 
-    const { access_token } = tokenResponse.data;
-
-    // Get user info from GitHub
-    const userResponse = await axios.get('https://api.github.com/user', {
-      headers: { Authorization: `Bearer ${access_token}` },
-    });
-
-    // Get user email (might be private)
-    const emailResponse = await axios.get('https://api.github.com/user/emails', {
-      headers: { Authorization: `Bearer ${access_token}` },
-    });
-
-    const emails = emailResponse.data;
-    const primaryEmail = emails.find((e: any) => e.primary)?.email || emails[0]?.email;
+    const tokenPayload = {
+      client_id: GITHUB_CLIENT_ID as string,
+      client_secret: GITHUB_CLIENT_SECRET as string,
+      code,
+      redirect_uri: GITHUB_REDIRECT_URI as string, // Always include this
+    };
     
-    const { id: githubId, name, avatar_url } = userResponse.data;
-
-    if (!primaryEmail) {
-      throw new Error('No email found in GitHub account');
+    console.log('GitHub token request:', {
+      url: 'https://github.com/login/oauth/access_token',
+      payload: { ...tokenPayload, client_secret: '[HIDDEN]' }
+    });
+    
+    const tokenResponse = await axios.post(
+      'https://github.com/login/oauth/access_token',
+      tokenPayload,
+      { 
+        headers: { 
+          'Accept': 'application/json',
+          'Content-Type': 'application/json'
+        } 
+      }
+    );
+    
+    console.log('GitHub token response:', tokenResponse.data);
+    
+    // Check for OAuth errors
+    if (tokenResponse.data.error) {
+      console.error('GitHub OAuth error:', tokenResponse.data);
+      throw new Error(`GitHub OAuth error: ${tokenResponse.data.error_description || tokenResponse.data.error}`);
+    }
+    
+    const { access_token, token_type = 'Bearer' } = tokenResponse.data;
+    
+    if (!access_token) {
+      throw new Error('No access token received from GitHub');
     }
 
-    // Find or create user
+    // Get user info
+    const userResponse = await axios.get('https://api.github.com/user', {
+      headers: { 
+        'Authorization': `${token_type} ${access_token}`,
+        'Accept': 'application/vnd.github.v3+json'
+      },
+    });
+
+    let primaryEmail = userResponse.data?.email || '';
+    
+    // Get emails if not public
+    if (!primaryEmail) {
+      try {
+        const emailResponse = await axios.get('https://api.github.com/user/emails', {
+          headers: { 
+            'Authorization': `${token_type} ${access_token}`,
+            'Accept': 'application/vnd.github.v3+json'
+          },
+        });
+        
+        const emails: any[] = emailResponse.data || [];
+        const primary = emails.find((e) => e.primary && e.verified)?.email;
+        const anyVerified = emails.find((e) => e.verified)?.email;
+        primaryEmail = primary || anyVerified || emails[0]?.email || '';
+      } catch (emailError) {
+        console.warn('Could not fetch GitHub emails:', emailError);
+      }
+    }
+
+    if (!primaryEmail) {
+      throw new Error('No email available from GitHub. Please ensure your GitHub account has a verified email address and the OAuth app has "user:email" scope.');
+    }
+
+    const { id: githubId, name, avatar_url } = userResponse.data;
+
+    // Rest of your user creation/update logic...
     let user = await prisma.user.findFirst({
       where: {
         OR: [
@@ -188,7 +239,6 @@ export async function githubLogin(code: string) {
     });
 
     if (user) {
-      // Update user info if logging in with GitHub
       if (user.provider === 'local') {
         user = await prisma.user.update({
           where: { id: user.id },
@@ -201,24 +251,31 @@ export async function githubLogin(code: string) {
         });
       }
     } else {
-      // Create new user
       user = await prisma.user.create({
         data: {
           email: primaryEmail,
           provider: 'github',
           providerId: githubId.toString(),
-          name,
+          name: name || 'GitHub User',
           avatar: avatar_url,
         }
       });
     }
-
-    return { 
-      token: signToken(user.id), 
-      userId: user.id 
-    };
-  } catch (error) {
-    console.error('GitHub login error:', error);
-    throw new Error('Failed to authenticate with GitHub');
+    
+    return buildAuthResponse(user);
+    
+  } catch (error: any) {
+    console.error('GitHub login error details:', {
+      message: error?.message,
+      response: error?.response?.data,
+      status: error?.response?.status
+    });
+    
+    const errorMessage = error?.response?.data?.error_description || 
+                        error?.response?.data?.message || 
+                        error?.message || 
+                        'Failed to authenticate with GitHub';
+    
+    throw new Error(errorMessage);
   }
 }

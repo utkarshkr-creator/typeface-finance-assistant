@@ -441,7 +441,7 @@ export const Transactions = () => {
                               : "text-red-600"
                           }
                         >
-                          ${Number(transaction.amount).toFixed(2)}
+                          ₹{Number(transaction.amount).toFixed(2)}
                         </span>
                       </td>
                       <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900">
@@ -525,7 +525,7 @@ export const Transactions = () => {
             <div className="ml-4">
               <h3 className="text-sm font-medium text-gray-500">Page Income</h3>
               <p className="text-lg font-semibold text-green-600">
-                $
+              ₹
                 {transactions
                   .filter((t) => t.kind === "income")
                   .reduce((sum, t) => sum + Number(t.amount), 0)
@@ -557,7 +557,7 @@ export const Transactions = () => {
                 Page Expenses
               </h3>
               <p className="text-lg font-semibold text-red-600">
-                $
+              ₹
                 {transactions
                   .filter((t) => t.kind === "expense")
                   .reduce((sum, t) => sum + Number(t.amount), 0)
@@ -589,7 +589,7 @@ export const Transactions = () => {
                 Page Net Balance
               </h3>
               <p className="text-lg font-semibold text-indigo-600">
-                $
+              ₹
                 {(
                   transactions
                     .filter((t) => t.kind === "income")

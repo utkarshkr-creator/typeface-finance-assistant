@@ -21,3 +21,14 @@ export const KindValues = {
   income: "income" as Kind,
   expense: "expense" as Kind,
 };
+
+export interface ListTxFilters{
+  from?: string; 
+  to?: string; 
+  kind?: "income" | "expense";
+  categoryId?: number;
+  q?: string;  
+  page?: number;
+  limit?: number;
+  sort?: "txDate" | "-txDate";
+};

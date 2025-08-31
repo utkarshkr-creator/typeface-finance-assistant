@@ -63,7 +63,7 @@ export const Login = () => {
           } else if (state === "github") {
             response = await authApi.githubLogin(code);
           }
-
+          console.log("resp",response);
           if (response) {
             authStore.setAuthData(response.token, response.userId, response.user);
             toast.success(`Welcome, ${response.user.name}!`);
@@ -173,7 +173,7 @@ export const Login = () => {
             </button>
           </div>
 
-          <div className="mt-6">
+          {/* <div className="mt-6">
             <div className="relative">
               <div className="absolute inset-0 flex items-center">
                 <div className="w-full border-t border-gray-300" />
@@ -197,7 +197,7 @@ export const Login = () => {
                 onClick={() => handleOAuthLogin("github")}
               />
             </div>
-          </div>
+          </div> */}
         </form>
       </div>
     </div>

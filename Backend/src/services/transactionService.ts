@@ -1,15 +1,6 @@
 // transaction.service.ts
 import { prisma } from "../config/prisma";
-export type ListTxFilters = {
-  from?: string; 
-  to?: string; 
-  kind?: "income" | "expense";
-  categoryId?: number;
-  q?: string;  
-  page?: number;
-  limit?: number;
-  sort?: "txDate" | "-txDate";
-};
+import {ListTxFilters}from "../utils/types"
 
 export async function createTransaction(userId: number, data: any) {
   const payload: any = { userId, ...data };
@@ -58,7 +49,6 @@ export async function expensesByCategory(userId: number, from?: string, to?: str
     by: ['categoryId'],
     where: {
       userId: userId,
-      kind: 'expense',
       txDate: {
         gte: fromDateObj, 
         lte: toDateObj,
@@ -123,6 +113,7 @@ export async function expensesByDateForCategory(
 ) {
   // 1. Resolve category
   const cat = await getCategoryByName(categoryName);
+  console.log("cat",cat)
   if (!cat) {
     return { category: null, ponumbers: [] as Array<{ date: string; total: number }> };
   }
@@ -145,7 +136,6 @@ export async function expensesByDateForCategory(
     where: {
       userId: userId,
       categoryId: cat.id,
-      kind: 'expense',
       txDate: {
         gte: fromDateObj,
         lte: toDateObj,

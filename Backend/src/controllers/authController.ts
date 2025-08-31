@@ -14,6 +14,8 @@ export async function login(req: Request, res: Response) {
 }
 
 export async function googleLogin(req: Request, res: Response) {
+  console.log("in controller");
+  console.log(req.body);
   const { code } = req.body;
   const { token, userId } = await AuthService.googleLogin(code);
   res.json({ token, userId });

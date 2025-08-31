@@ -5,9 +5,6 @@ export const categoriesApi = {
   getAll: async (): Promise<Category[]> => {
     const response = await axiosInstance.get('/categories');
     
-    // Debug log
-    console.log('Raw categories response:', response.data);
-    
     // Handle different response structures
     if (Array.isArray(response.data)) {
       return response.data;

@@ -17,3 +17,31 @@ export function authMiddleware(req: Request, res: Response, next: NextFunction) 
     res.status(401).json({ message: "Invalid token" });
   }
 }
+
+
+export function loginMiddleware(req:Request,res:Response,next:NextFunction){
+  const {email,password}=req.body;
+  if(!email){
+    return res.status(401).json({message:"empty Email"});
+  }
+  if(!password){
+    return res.status(401).json({message:"empty Email"});
+  }
+  next();
+}
+
+export function registerMiddleware(req:Request,res:Response,next:NextFunction){
+  const { name, email, password } = req.body;
+
+  if (!name) {
+    return res.status(401).json({ message: "empty Name" });
+  }
+  if (!email) {
+    return res.status(401).json({ message: "empty Email" });
+  }
+  if (!password) {
+    return res.status(401).json({ message: "empty Password" });
+  }
+
+  next();
+}

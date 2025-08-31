@@ -143,7 +143,7 @@ export const Register = () => {
             </button>
           </div>
 
-          <div className="mt-6">
+          {/* <div className="mt-6">
             <div className="relative">
               <div className="absolute inset-0 flex items-center">
                 <div className="w-full border-t border-gray-300" />
@@ -165,7 +165,7 @@ export const Register = () => {
                 onClick={() => handleOAuthLogin('github')}
               />
             </div>
-          </div>
+          </div> */}
 
           <div className="text-center text-sm text-gray-600">
             By signing up, you agree to our{' '}

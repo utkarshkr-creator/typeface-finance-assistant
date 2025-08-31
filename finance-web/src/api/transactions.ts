@@ -50,14 +50,11 @@ export const transactionsApi = {
 
   getByCategory: async (): Promise<any[]> => {
     const response = await axiosInstance.get('/transactions/by-category');
-    console.log("by-category api",response)
     return response.data;
   },
 
   getByCategoryByDate: async (category: string): Promise<any> => {
     const response = await axiosInstance.get(`/transactions/by-category/${category}/by-date`);
-    console.log(`/transactions/by-category/${category}/by-date`);
-    console.log("by date",response);
     return response.data;
   },
 };

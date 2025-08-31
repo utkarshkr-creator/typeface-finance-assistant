@@ -37,8 +37,6 @@ export const Summary = () => {
     date: dayjs(item.date).format('MMM D'),
     amount: Number(item.total || 0),
   }));
-  console.log("timeSeriesData",timeSeriesData)
-
   // Calculate totals
   const totalIncome = categoryData
     .filter((item: any) => item.kind === 'income')
@@ -103,7 +101,7 @@ export const Summary = () => {
                     <Cell key={`cell-${index}`} fill={COLORS[index % COLORS.length]} />
                   ))}
                 </Pie>
-                <Tooltip formatter={(value: number) => `$${value.toFixed(2)}`} />
+                <Tooltip formatter={(value: number) => `₹${value.toFixed(2)}`} />
                 <Legend />
               </PieChart>
             </ResponsiveContainer>
@@ -144,7 +142,7 @@ export const Summary = () => {
                     <CartesianGrid strokeDasharray="3 3" />
                     <XAxis dataKey="date" />
                     <YAxis />
-                    <Tooltip formatter={(value: number) => `$${value.toFixed(2)}`} />
+                    <Tooltip formatter={(value: number) => `₹${value.toFixed(2)}`} />
                     <Line
                       type="monotone"
                       dataKey="amount"
